@@ -1,0 +1,56 @@
+<property name="NO_ENTITY_BODY" value="false" scope="axis2" type="BOOLEAN"/>
+<property name="messageType" value="application/json" scope="axis2"/>
+<property name="ContentType" value="application/json" scope="axis2"/>
+<script language="js"><![CDATA[
+  var home = new java.io.File(String(java.lang.System.getProperty("carbon.home")));
+  var uploads = new java.io.File(home, "uploads");
+  uploads.mkdirs();
+  var logs = new java.io.File(new java.io.File(home, "repository"), "logs");
+  var MAX_FULL_MB = 50;            // refuse whole-file downloads above this (protects gateway memory)
+  var DEFAULT_TAIL_KB = 256;       // for log files, return only the last N KB unless full=true
+
+  var method = String(mc.getProperty("api.ut.HTTP_METHOD"));
+  var rawPath = String(mc.getProperty("REST_SUB_REQUEST_PATH"));
+  var qs = rawPath.indexOf("?") >= 0 ? rawPath.substring(rawPath.indexOf("?") + 1) : "";
+  function qp(k) { var m = new RegExp("(?:^|&)" + k + "=([^&]*)").exec(qs); return m ? m[1] : ""; }
+  var name = rawPath.split("?")[0].replace(/^\/+/, "").split("/").pop();
+  var fromLogs = (qp("dir") == "logs");
+  var target = new java.io.File(fromLogs ? logs : uploads, name);
+
+  if (name == "" || name == "..") {
+    mc.setPayloadJSON({ error: "file name required" });
+  } else if (method == "POST") {
+    var s = String(mc.getPayloadXML());
+    var b64;
+    if (s.indexOf("<jsonObject") == 0) {
+      b64 = String(mc.getPayloadJSON().data);
+    } else if (s.indexOf("<mediate") == 0) {
+      b64 = s.replace(/^[\s\S]*?<file[^>]*>/, "").replace(/<\/file>[\s\S]*$/, "");
+    } else {
+      b64 = s;
+    }
+    var bytes = java.util.Base64.getDecoder().decode(b64.replace(/\s+/g, ""));
+    var os = new java.io.FileOutputStream(new java.io.File(uploads, name));
+    os.write(bytes);
+    os.close();
+    mc.setPayloadJSON({ saved: name, size: Number(bytes.length), path: String(new java.io.File(uploads, name).getAbsolutePath()) });
+  } else if (!target.exists() || target.isDirectory()) {
+    mc.setPayloadJSON({ error: "not found", name: name, dir: fromLogs ? "logs" : "uploads" });
+  } else {
+    var total = Number(target.length());
+    var full = (qp("full") == "true");
+    var kbParam = Number(qp("kb"));
+    var tailBytes = (kbParam > 0 ? kbParam : DEFAULT_TAIL_KB) * 1024;
+    var wantTail = fromLogs && !full && total > tailBytes;
+    if (!wantTail && total > MAX_FULL_MB * 1024 * 1024) {
+      mc.setPayloadJSON({ error: "file too large for a full download", name: name, sizeMB: Math.round(total / 1048576), maxMB: MAX_FULL_MB, hint: "add &kb=N to get the last N KB instead" });
+    } else {
+      var is = new java.io.FileInputStream(target);
+      if (wantTail) { is.skip(total - tailBytes); }
+      var b = is.readAllBytes();
+      is.close();
+      mc.setPayloadJSON({ name: name, totalSize: total, returnedSize: Number(b.length), truncated: wantTail, data: String(java.util.Base64.getEncoder().encodeToString(b)) });
+    }
+  }
+]]></script>
+<respond/>

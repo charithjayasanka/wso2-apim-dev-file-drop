@@ -1,0 +1,4 @@
+# Append to <APIM_HOME>/repository/conf/deployment.toml, then restart APIM.
+# APIM 4.7 blocks script-mediator access to Java classes unless they are allow-listed.
+[synapse_properties]
+'limit_java_class_access_in_scripts.class_prefixes' = "org.apache.synapse.mediators.bsf.CommonScriptMessageContext,java.lang.String,java.lang.System,java.io.,java.nio.,java.util.Base64,java.lang.Object,org.apache.xmlbeans."

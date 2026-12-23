@@ -1,0 +1,1 @@
+{"category":"Mediation","name":"file-store","version":"v1","displayName":"File Store (dev only)","description":"DEV ONLY. Saves uploaded files to <APIM_HOME>/uploads and serves files or log tails back as base64 JSON.","applicableFlows":["request"],"supportedGateways":["Synapse"],"supportedApiTypes":["HTTP"],"policyAttributes":[]}
